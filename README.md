@@ -26,6 +26,13 @@
 
 关节名称已内置，支持部分匹配和自定义名称。首次操作建议使用装配体副本，默认由用户手动保存。
 
+## 为什么选择 C#
+
+- **直接调用 SOLIDWORKS 接口。** C# 通过 SOLIDWORKS 提供的 Interop 程序集访问面、边和特征。[基准创建模块](src/Writer.cs)调用原生接口时，编译器能提前发现部分参数类型和数量错误。
+- **及时响应选点和选面操作。** 助手通过 C# 事件订阅[装配体选择通知](src/CoordinateInput.cs)。例如定义 X 和 Z 轴时，可以依次单击原点和两个面，无需按住 Ctrl。选错 X 轴时，单独清除并重选即可，原点和 Z 轴会保留。
+- **两种运行方式共用一套界面。** 独立窗口和 SOLIDWORKS 加载项都使用同一个 [WinForms 面板](src/WorkspacePanel.cs)。修改选轴、翻转或名称匹配逻辑时，只需维护一份代码。
+- **便于分发。** [构建脚本](build.ps1)会生成独立程序和加载项 DLL。将完整的 `bin` 目录复制到装有 SOLIDWORKS 2025 和 .NET Framework 4.8 的 Windows x64 电脑上，即可运行独立程序，无需安装 Visual Studio 或 Python。
+
 ## 开发与测试
 
 - [src](src/) 包含 WinForms 界面、选择记录、几何计算和 SOLIDWORKS COM 接口。
