@@ -1,30 +1,20 @@
 using System;
 using System.Linq;
-using System.Windows.Forms;
 using SolidWorks.Interop.sldworks;
 
 namespace HandDatum {
     public sealed partial class WorkspacePanel {
-        readonly CoordinatePicks toolPicks=new CoordinatePicks(),palmPicks=new CoordinatePicks();
+        readonly CoordinatePicks toolPicks=new CoordinatePicks();
         DirectionPreset lastDirections;
-        CheckBox takeFace;
         DAssemblyDocEvents_Event selectionEvents;
         bool selectionQueued;
 
         // Called only after the writer has checked the new coordinate system.
         // The two-point axis tool uses the same combo box for a different purpose.
-        void RememberDirections(int page,string name){
-            bool palm=page==1;
-            var picks=palm?palmPicks:toolPicks;
-            var picker=palm?orientation:manualOrder;
-            string template=palm||manualDirections.Checked?null:toolSrc.Text;
-            lastDirections=new DirectionPreset(name,picker.Order,picker.FirstFlip,picker.SecondFlip,picks,template);
-            picks.Restore(lastDirections);
-            if(palm){
-                takeFace.Checked=false;
-                if(tool.SelectedIndex==4&&manualDirections.Checked&&toolPicks.Origin==null&&
-                    toolPicks.Ordered().All(p=>p==null))RestoreToolDirections();
-            }
+        void RememberDirections(string name){
+            lastDirections=new DirectionPreset(name,manualOrder.Order,manualOrder.FirstFlip,manualOrder.SecondFlip,
+                toolPicks,manualDirections.Checked?null:toolSrc.Text);
+            toolPicks.Restore(lastDirections);
         }
         void RestoreToolDirections(){
             if(lastDirections==null)return;
@@ -37,8 +27,7 @@ namespace HandDatum {
         }
         void ForgetDirections(){
             lastDirections=null;
-            toolPicks.Reset();palmPicks.Reset();takeFace.Checked=false;
-            manualOrder.Restore(null);orientation.Restore(null);
+            toolPicks.Reset();manualOrder.Restore(null);
             manualDirections.Checked=true;
         }
 
@@ -60,23 +49,20 @@ namespace HandDatum {
                 selectionQueued=true;
                 BeginInvoke((Action)(()=>{
                     selectionQueued=false;
-                    if(!IsDisposed&&(activePage==1||(activePage==2&&tool.SelectedIndex==4)))RefreshPicks();
+                    if(!IsDisposed&&activePage==ToolsPage&&tool.SelectedIndex==4)RefreshPicks();
                 }));
             }catch(InvalidOperationException){selectionQueued=false;}
             return 0;
         }
-        CoordinatePicks CaptureCoordinates(int page,Pick[] selected){
-            bool palm=page==1;
-            var saved=palm?palmPicks:toolPicks;
-            saved.Order=(palm?orientation:manualOrder).Order;
-            if(saved.Read(selected,palm||manualDirections.Checked,palm,palm&&takeFace.Checked)&&palm)
-                takeFace.Checked=false;
-            return saved;
+        CoordinatePicks CaptureCoordinates(Pick[] selected){
+            toolPicks.Order=manualOrder.Order;
+            toolPicks.Read(selected,manualDirections.Checked);
+            return toolPicks;
         }
-        void ClearCoordinate(int page,int axis){
-            if(activePage!=page||showingCommand||(page==2&&tool.SelectedIndex!=4))return;
-            var saved=page==1?palmPicks:toolPicks;
-            saved.Order=(page==1?orientation:manualOrder).Order;
+        void ClearCoordinate(int axis){
+            if(activePage!=ToolsPage||showingCommand||tool.SelectedIndex!=4)return;
+            var saved=toolPicks;
+            saved.Order=manualOrder.Order;
             var prior=axis<0?saved.Ordered():new[]{saved.Axis(axis)};
             if(c!=null){
                 Ready();
@@ -97,14 +83,13 @@ namespace HandDatum {
                 }
             }
             if(axis<0)saved.ClearDirections();else saved.Clear(axis);
-            if(page==1)takeFace.Checked=false;
-            if(page==2&&!manualDirections.Checked)manualDirections.Checked=true;
+            manualDirections.Checked=true;
             string next=saved.Pending<0?"":"下一次点面或直边填入 "+"XYZ"[saved.Pending]+" 轴。";
             Notify((axis<0?"已清除方向，保留原点。":"已清除 "+"XYZ"[axis]+" 轴。")+next);
             if(reader!=null&&IsHandleCreated)BeginInvoke((Action)RefreshPicks);
         }
         void ClearCurrentTool(){
-            if(tool.SelectedIndex==4){ClearCoordinate(2,-1);return;}
+            if(tool.SelectedIndex==4){ClearCoordinate(-1);return;}
             Ready();c.Clear();ClearOptions();ShowAutoPoint(null);Notify("已清空几何选择。");
         }
         object ResolvePick(Pick p,string slot){
@@ -119,18 +104,15 @@ namespace HandDatum {
             G.Check(entity is IFace2||entity is IEdge,slot+"参照已失效，请重新选择。");
             return entity;
         }
-        object[] CoordinateInputs(int page,string root,bool directionsOnly=false){
+        object[] CoordinateInputs(string root){
             var selected=reader.Read(4);
             G.Check(reader.Command.Length==0,"请先退出 SOLIDWORKS 原生命令。");
-            var saved=CaptureCoordinates(page,selected);
-            bool manual=page==1||manualDirections.Checked;
-            object origin=null;
-            if(!directionsOnly){
-                if(saved.Origin!=null)origin=ResolvePick(saved.Origin,"原点");
-                else if(page==2&&root!=null)origin=c.Need(root+".d","RefPoint");
-                else throw new InvalidOperationException("请先单击一个基准点作为原点。");
-            }
-            if(!manual)return new[]{origin};
+            var saved=CaptureCoordinates(selected);
+            object origin;
+            if(saved.Origin!=null)origin=ResolvePick(saved.Origin,"原点");
+            else if(root!=null)origin=c.Need(root+".d","RefPoint");
+            else throw new InvalidOperationException("请先单击一个基准点作为原点。");
+            if(!manualDirections.Checked)return new[]{origin};
             if(saved.Pending>=0)throw new InvalidOperationException("请单击一个面或直边指定 "+"XYZ"[saved.Pending]+" 轴。");
             var refs=saved.Ordered();
             var dirs=new object[2];
@@ -140,7 +122,7 @@ namespace HandDatum {
                 dirs[k]=ResolvePick(refs[k],slot);
                 Cad.AssertClose(Cad.Dir(dirs[k]),refs[k].Vector,3,1e-6,slot+"方向已变化，请清除该项后重选。");
             }
-            return directionsOnly?dirs:new[]{origin,dirs[0],dirs[1]};
+            return new[]{origin,dirs[0],dirs[1]};
         }
     }
 }

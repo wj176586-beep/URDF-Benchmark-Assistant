@@ -37,8 +37,7 @@ class PanelTest{
                 frm.ClientSize=new Size((int)(390*ratio),(int)(895*ratio));ui.Dock=DockStyle.Fill;frm.Controls.Add(ui);frm.Show();Application.DoEvents();
                 var label=Field<Label>("status");Console.WriteLine("status "+label.Text);
                 ClickPage(0);Capture(ui,"panel");
-                ClickPage(1);Capture(ui,"base");
-                ClickPage(2);Capture(ui,"independent");
+                ClickPage(1);Capture(ui,"independent");
                 ClickPage(0);
                 var jt=Field<ComboBox>("joint");
                 var roll=Field<CheckBox>("thumbRoll");

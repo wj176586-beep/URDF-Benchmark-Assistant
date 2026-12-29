@@ -16,14 +16,15 @@ namespace HandDatum {
         readonly ToolTip tips=new ToolTip{AutoPopDelay=20000};
         readonly Panel header=new Panel(),nav=new Panel(),body=new Panel();
         readonly Button reload=new Button();
-        readonly Button[] tabs=new Button[3];
-        readonly Sheet[] pages=new Sheet[3];
+        internal const int JointPage=0,ToolsPage=1;
+        static readonly string[] PageTitles={"创建关节","独立工具"};
+        readonly Button[] tabs=new Button[PageTitles.Length];
+        readonly Sheet[] pages=new Sheet[PageTitles.Length];
         string[] signs={"+X","-X","+Y","-Y","+Z","-Z","AB","BA"};
         string[] axes={"+X","−X","+Y","−Y","+Z","−Z","先 A 再 B","先 B 再 A"};
-        const string Temp="本次拾取的方向";
         ComboBox model,joint,src,basis,sign,choice,tool,toolSrc,toolSign;
         CheckBox hide,autoSave,thumbRoll;
-        TextBox name,baseName;
+        TextBox name;
         ComboBox other;
         readonly Panel pointKinds=new Panel();
         int pointRole;
@@ -31,11 +32,10 @@ namespace HandDatum {
         readonly Button[] steps=new Button[3];
         Button nextLink;
         CheckBox advance,manualDirections;
-        AxisPicker manualOrder,orientation;
+        AxisPicker manualOrder;
         bool fillingNames;
-        Label info,report,toolHint,record;
+        Label info,report,toolHint;
         Button make,doTool;
-        Frame custom;
         List<string> frames=new List<string>();
         List<Link> options=new List<Link>();
         Link first;
@@ -79,12 +79,17 @@ namespace HandDatum {
             header.Resize+=(o,e)=>{
                 int w=header.ClientSize.Width;banner.SetBounds(Px(61),Px(37),Math.Max(10,w-Px(74)),Px(22));
                 reload.SetBounds(w-Px(72),Px(7),Px(60),Px(28));};
-            for(int i=0;i<3;i++){
-                int ix=i;var tab=tabs[i]=new Button{Text=new[]{"创建关节","掌根与方向","独立工具"}[i],Font=Theme.Font(Px(14),true)};
+            for(int i=0;i<tabs.Length;i++){
+                int ix=i;var tab=tabs[i]=new Button{Text=PageTitles[i],Font=Theme.Font(Px(14),true)};
                 Theme.ActionStyle(tab,false);tab.Click+=(o,e)=>ShowPage(ix);nav.Controls.Add(tab);
                 pages[i]=new Sheet(scale);body.Controls.Add(pages[i]);
             }
-            nav.Resize+=(o,e)=>{for(int i=0;i<3;i++)tabs[i].SetBounds(i*nav.Width/3,0,(i+1)*nav.Width/3-i*nav.Width/3,nav.Height);};
+            nav.Resize+=(o,e)=>{
+                for(int i=0;i<tabs.Length;i++){
+                    int x=i*nav.Width/tabs.Length;
+                    tabs[i].SetBounds(x,0,(i+1)*nav.Width/tabs.Length-x,nav.Height);
+                }
+            };
             status.Padding=new Padding(Px(12),Px(4),Px(12),Px(4));status.AutoEllipsis=true;status.Font=Theme.Font(Px(13));
             status.Dock=DockStyle.Bottom;status.Height=Px(68);status.TextAlign=ContentAlignment.MiddleLeft;
             autoSave=Check("每次创建后保存当前装配体");
@@ -93,17 +98,17 @@ namespace HandDatum {
             tips.SetToolTip(autoSave,"本次连接期间，每次成功创建特征后保存整个顶层装配体，含已有修改。刷新即关闭。");
             autoSave.CheckedChanged+=(o,e)=>{if(autoSave.Checked)Notify("已开启保存。创建成功后会保存顶层装配体，含此前的未保存修改。",true);};
             Controls.Add(body);Controls.Add(autoSave);Controls.Add(status);Controls.Add(nav);Controls.Add(header);
-            BuildJoint();BuildBase();BuildTools();ShowPage(2);
+            BuildJoint();BuildTools();ShowPage(ToolsPage);
             Run(Reload);ConnectPicks();
         }
         protected override void Dispose(bool disposing){if(disposing){watch.Stop();DetachSelections();watch.Dispose();reader=null;tips.Dispose();}base.Dispose(disposing);}
         internal void ShowPage(int page){
             activePage=page;
-            for(int i=0;i<3;i++){pages[i].Visible=i==page;tabs[i].BackColor=i==page?Theme.Pale:Theme.Paper;tabs[i].ForeColor=i==page?Theme.Sea:Theme.Muted;}
-            if(page==2)ShowAutoPoint(null);
+            for(int i=0;i<tabs.Length;i++){pages[i].Visible=i==page;tabs[i].BackColor=i==page?Theme.Pale:Theme.Paper;tabs[i].ForeColor=i==page?Theme.Sea:Theme.Muted;}
+            if(page==ToolsPage)ShowAutoPoint(null);
         }
         void BuildJoint(){
-            var ui=pages[0];
+            var ui=pages[JointPage];
             model=List("通用 · 右手","通用 · 左手","O6I · 右手样本");
             model.DropDownStyle=ComboBoxStyle.DropDown;
             model.MaxLength=40;
@@ -117,7 +122,7 @@ namespace HandDatum {
             tips.SetToolTip(name,"选择关节后自动填入名称。特殊关节可手动改名并核对方向。");
             report=ui.TextRow("",30);report.ForeColor=Theme.Sea;
             ui.Title("02   坐标方向与建轴规则");
-            src=List();ui.Add(30,src);tips.SetToolTip(src,"选择要复用其两个方向参照的坐标系。自定义参照请到「掌根与方向」。");
+            src=List();ui.Add(30,src);tips.SetToolTip(src,"选择要复用方向的坐标系。需要新方向时，先在「独立工具」中创建坐标系。");
             basis=List("相对掌根","相对本关节");sign=List(axes);ui.Add(30,basis,sign,0.59f);
             info=ui.TextRow("",43);
             ui.Add(31,ButtonOf("保存此关节规则",()=>SaveChoice(false)),ButtonOf("恢复默认",()=>SaveChoice(true)),0.59f);
@@ -125,7 +130,7 @@ namespace HandDatum {
             ui.TextRow("按住 Ctrl 选两条圆边。需要手动指定中间面时，再选两个平行侧面。",46);
             ui.Add(32,ButtonOf("单圆边找另一侧",Suggest),ButtonOf("清空选择",()=>{Ready();c.Clear();ClearOptions();Notify("已清空几何选择。");}),0.59f);
             choice=List("两条圆边已选时，可直接预览");choice.Enabled=false;ui.Add(30,choice);
-            AddPicks(ui,0);
+            AddPicks(ui,JointPage);
             hide=Check("创建后隐藏 3 个点和中间面",true);ui.Add(27,hide);
             make=ButtonOf("预览并创建关节",CreateJoint,true);ui.Add(42,make);
             thumbRoll.CheckedChanged+=(o,e)=>Run(()=>{
@@ -149,26 +154,8 @@ namespace HandDatum {
             choice.SelectedIndexChanged+=(o,e)=>Run(Highlight);
             sign.SelectedIndexChanged+=(o,e)=>Run(Explain);basis.SelectedIndexChanged+=(o,e)=>Run(Explain);
         }
-        void BuildBase(){
-            var ui=pages[1];
-            ui.Title("方向参照");
-            ui.TextRow("依次单击两个面或直边。要替换某一轴，先点该行的「清除」，再选新的参照。",47);
-            orientation=new AxisPicker(scale,tips);ui.Add(98,orientation);
-            takeFace=Check("下次点面取面中心作原点");
-            ui.Add(32,takeFace,ButtonOf("只清方向",()=>ClearCoordinate(1,-1)),0.70f);
-            AddPicks(ui,1);
-            ui.Add(40,ButtonOf("拾取两项作为关节方向",RecordDirections,true));
-            record=ui.TextRow("仅保存到本次装配体会话。生成坐标系后，可直接复用该坐标系。",64);
-            ui.Title("创建掌根或独立坐标系");
-            ui.TextRow("单击基准点或圆边设置原点，换点时保留方向。要用面中心，请先勾选上面的取面选项。",62);
-            baseName=Field(Standard.Palm);ui.Add(32,baseName);
-            ui.TextRow("名称自动加 .d 和 .zb。首项为已有点时仅创建 .zb。",48);
-            ui.Add(41,ButtonOf("创建基准点与坐标系",BuildOrigin,true));
-            ui.Title("O6I 右手示例");
-            ui.TextRow("掌根选 XY，均不翻转。拇指俯仰和指尖共用两条直边，选 X + Z，翻转 X 轴和 Z 轴。",64);
-        }
         void BuildTools(){
-            var ui=pages[2];
+            var ui=pages[ToolsPage];
             var route=new Panel();
             for(int i=0;i<3;i++){
                 int step=i;
@@ -208,7 +195,7 @@ namespace HandDatum {
             toolSrc=List();toolSign=List("+X","−X","+Y","−Y","+Z","−Z","指向 A（先 A 再 B）","指向 B（先 B 再 A）");toolSign.SelectedIndex=6;
             ui.Add(33,toolSrc);ui.Add(33,toolSign);
             axisHelp=ui.TextRow("",52);
-            AddPicks(ui,2);
+            AddPicks(ui,ToolsPage);
             advance=Check("创建后进入本关节下一步",true);ui.Add(32,advance);
             doTool=ButtonOf("创建特征",BuildTool,true);ui.Add(42,doTool);
             nextLink=ButtonOf("选择下一个关节",StartNextLink);ui.Add(35,nextLink);
@@ -234,7 +221,7 @@ namespace HandDatum {
             clearTool.Text=mode==4?"清除两个方向，保留原点":"清空当前选择";
             int stage=mode==4?1:mode==5?2:0;
             for(int i=0;i<3;i++)Theme.ActionStyle(steps[i],stage==i);
-            var ui=pages[2];
+            var ui=pages[ToolsPage];
             ui.ShowRow(pointKinds,FeatureNames.IsCenter(mode));
             ui.ShowRow(toolDirection,mode==4||mode==5);
             ui.ShowRow(toolSign,mode==5);ui.ShowRow(axisHelp,mode==5);
@@ -250,7 +237,7 @@ namespace HandDatum {
         void ToolDetails(){
             int mode=tool.SelectedIndex;
             bool byHand=mode==4&&manualDirections.Checked;
-            var ui=pages[2];
+            var ui=pages[ToolsPage];
             ui.ShowRow(manualDirections,mode==4&&frames.Count!=0);
             ui.ShowRow(toolSrc,(mode==5&&frames.Count>0)||(mode==4&&!byHand));
             ui.ShowRow(manualOrder,mode==4);
@@ -309,16 +296,15 @@ namespace HandDatum {
             tool.SelectedIndex=Commands.AutoPoint;other.SelectedIndex=-1;other.Text="";
             other.Focus();other.DroppedDown=true;
         }
-        string lastModel="";
+        string lastModel="",preferredFrame;
         Rule Current {get{return joint.SelectedItem as Rule;}}
         bool Sample {get{return model.Text.Trim()=="O6I · 右手样本";}}
         string Signed {get{return signs[sign.SelectedIndex];}}
         void Reload(){
             DetachSelections();ForgetDirections();
-            autoSave.Checked=false;ClearOptions();custom=null;c=null;reader=null;frames.Clear();
+            autoSave.Checked=false;ClearOptions();c=null;reader=null;frames.Clear();
             ShowAutoPoint(null);
             foreach(var box in pickBoxes)box.Present("当前参照",new PickRow[0],"等待连接",false);
-            record.Text="重新拾取自定义方向，或在关节页选择已有坐标系。";
             banner.Text="未连接装配体";
             var ctx=new Cad(sw);ctx.CheckActive(false);
             c=ctx;reader=new PickReader(c);banner.Text=ctx.Doc.GetTitle()+"  /  "+ctx.Config;
@@ -332,14 +318,12 @@ namespace HandDatum {
             }finally{if(canSpeedUp)sw.CommandInProgress=was;}
             LoadFrames();LoadList();
             AttachSelections();
-            Notify(frames.Count==0?"可以在「独立工具」直接创建基准点，或到「掌根与方向」建立掌根。":"只选这只手上有的关节，其他可以跳过。");
+            Notify(frames.Count==0?"在「独立工具」选择 hand_base_link.d，先建掌根基准点，再建坐标系。":"只选这只手上有的关节，其他可以跳过。");
         }
         void LoadFrames(){
             src.Items.Clear();toolSrc.Items.Clear();
-            if(custom!=null)src.Items.Add(Temp);
             src.Items.AddRange(frames.ToArray());toolSrc.Items.AddRange(frames.ToArray());
             if(frames.Count>0){int k=frames.IndexOf("hand_base_link.zb");toolSrc.SelectedIndex=Math.Max(0,k);src.SelectedItem=toolSrc.SelectedItem;}
-            else if(custom!=null)src.SelectedIndex=0;
             manualDirections.Checked=true;
             if(tool.SelectedIndex==5)AxisDefault();
             ToolDetails();
@@ -365,16 +349,15 @@ namespace HandDatum {
                 var rule=Current;name.Text=rule.Name;var opts=Settings.Get(model.Text.Trim(),rule.Name);
                 basis.SelectedIndex=rule.Local||Sample&&rule.IsThumbLocal?1:0;
                 sign.SelectedIndex=Array.IndexOf(signs,rule.Sign(Sample));
-                string want="hand_base_link.zb";
+                preferredFrame=Standard.Palm+".zb";
                 if(Sample&&rule.IsThumbLocal){
-                    want=frames.FirstOrDefault(n=>n=="thumb_ip.zb"||n=="thumb_cmc_pitch.zb")??(custom!=null?Temp:"");
+                    preferredFrame=frames.FirstOrDefault(IsThumbFrame);
                 }
                 if(opts!=null){
                     int a=Array.IndexOf(signs,opts[0]);if(a>=0)sign.SelectedIndex=a;
-                    basis.SelectedIndex=opts[1]=="palm"?0:1;want=opts[2];
+                    basis.SelectedIndex=opts[1]=="palm"?0:1;preferredFrame=opts[2];
                 }
-                src.SelectedIndex=src.Items.IndexOf(want);
-                if(src.SelectedIndex<0 && custom!=null && want==Temp)src.SelectedItem=Temp;
+                src.SelectedIndex=preferredFrame==null?-1:src.Items.IndexOf(preferredFrame);
                 Explain();CheckState();
             }finally{updating=false;}
         }
@@ -386,12 +369,12 @@ namespace HandDatum {
             bool diff=ExceptionRule();
             info.ForeColor=diff?Theme.Amber:Theme.Muted;
             info.Text=diff?"方向与通用设置不同，预览时请核对。":"建轴时保留两圆心连线的实际倾角。";
-            if(src.SelectedIndex<0){info.ForeColor=Theme.Amber;info.Text="请选择方向模板，或在「掌根与方向」拾取。";}
+            if(src.SelectedIndex<0){info.ForeColor=Theme.Amber;info.Text="请选择方向模板，或先在「独立工具」中创建坐标系。";}
         }
 
         void SaveChoice(bool reset){
             Ready();G.Check(Current!=null&&model.Text.Trim()!="","请选择关节和型号。");
-            if(!reset)G.Check(src.SelectedIndex>=0&&src.Text!=Temp&&Signed!="AB"&&Signed!="BA","保存规则时请选择已有坐标系和带符号的轴。");
+            if(!reset)G.Check(src.SelectedIndex>=0&&Signed!="AB"&&Signed!="BA","保存规则时请选择已有坐标系和带符号的轴。");
             if(!reset && Theme.Alert(this,"保存到当前用户的「"+model.Text.Trim()+"」？\n"+Current.Name+"  "+src.Text+"  "+basis.Text+"  "+Signed+
                "\n同名型号会复用这条规则。","保存关节方向",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
             Settings.Set(model.Text.Trim(),Current.Name,reset?null:Signed,basis.SelectedIndex==0?"palm":"local",src.Text);
@@ -459,11 +442,10 @@ namespace HandDatum {
             string n=name.Text.Trim();
             if(c.Find(n)!=null&&c.Find(n+".d")!=null&&c.Find(n+".zb")!=null){Inspect();return;}
             G.Check(model.Text.Trim()==lastModel,"请先按回车确认型号。");
-            G.Check(src.SelectedIndex>=0,"先在方向下拉框选择已有坐标系，或到「掌根与方向」拾取方向。");
-            G.Check(src.Text!=Temp||custom!=null,"请重新拾取方向。");
+            G.Check(src.SelectedIndex>=0,"请选择已有坐标系作为方向模板，或先在「独立工具」中创建坐标系。");
             G.Check(!Sample||!Current.IsThumbLocal||src.Text!="hand_base_link.zb","O6I 拇指俯仰和指尖请先指定局部方向。");
             bool anchor=basis.SelectedIndex==0 && sign.SelectedIndex<6;
-            var plan=c.Plan(c.Selected(),n,src.Text,Signed,src.Text==Temp?custom:null,anchor);
+            var plan=c.Plan(c.Selected(),n,src.Text,Signed,palm:anchor);
             c.ValidateName(plan.Names);
             bool exception=ExceptionRule()||n!=Current.Name;
             string msg=exception?"通用设置为 "+Current.Name+" / "+(Current.Local?"相对本关节":"相对掌根")+" "+Current.DefaultSign+"。此次为 "+n+" / "+basis.Text+" "+Signed+"，请核对。":
@@ -499,28 +481,16 @@ namespace HandDatum {
                 Notify(text+" 已保存。"+(warnings!=0?" 警告 "+warnings:""),warnings!=0);
             }catch(Exception e){Notify("特征已生成。"+e.Message,true);}
         }
+        static bool IsThumbFrame(string n){return n=="thumb_ip.zb"||n=="thumb_cmc_pitch.zb";}
         void AddFrame(string n){
             if(frames.Contains(n))return;
             frames.Add(n);src.Items.Add(n);toolSrc.Items.Add(n);
             if(toolSrc.SelectedIndex<0)toolSrc.SelectedIndex=0;
+            if(src.SelectedIndex<0&&Current!=null&&
+                (n==preferredFrame||(preferredFrame==null&&Sample&&Current.IsThumbLocal&&IsThumbFrame(n)))){
+                src.SelectedItem=n;Explain();
+            }
             ToolDetails();
-        }
-        void RecordDirections(){
-            Ready();var arr=CoordinateInputs(1,null,true);
-            G.Check(arr.Length==2,"请只选两个方向参照。");
-            custom=c.Manual(arr[0],arr[1],orientation.Order,orientation.FirstFlip,orientation.SecondFlip);
-            if(!src.Items.Contains(Temp))src.Items.Add(Temp);src.SelectedItem=Temp;
-            record.Text="已记录  ·  "+custom.Mode+"\n可切换到关节页使用。";
-            c.Clear();palmPicks.ClearDirections();ClearOptions();ShowPage(0);Explain();Notify(record.Text);
-        }
-        void BuildOrigin(){
-            Ready();string key=baseName.Text.Trim();
-            var selected=CoordinateInputs(1,null);
-            Commands.Base(c,key,selected,orientation.Order,orientation.FirstFlip,orientation.SecondFlip,true);
-            RememberDirections(1,key+".zb");
-            AfterCreation("已创建 "+key+".zb，可在关节页复用。",
-                selected[0] is IFeature?new[]{key+".zb"}:new[]{key+".d",key+".zb"});
-            AddFrame(key+".zb");src.SelectedItem=key+".zb";ClearOptions();Explain();
         }
         void BuildTool(){
             Ready();string key=other.Text.Trim();
@@ -528,13 +498,13 @@ namespace HandDatum {
             int mode=tool.SelectedIndex,role=pointRole;
             string root=FeatureNames.Root(mode,role,key);
             bool manual=mode==4&&manualDirections.Checked;
-            var picks=mode==4?CoordinateInputs(2,root):Commands.ResolveJoint(c,mode,root,c.Selected(mode),manual);
+            var picks=mode==4?CoordinateInputs(root):Commands.ResolveJoint(c,mode,root,c.Selected(mode),manual);
             if(mode==Commands.AutoPoint)ConfirmAutoPoint(picks);
             if((mode==4&&!manual)||(mode==5&&toolSign.SelectedIndex<6))
                 G.Check(toolSrc.SelectedIndex>=0,"请选择已有方向，或指定两点的顺序。");
             var msg=Commands.Independent(c,mode,picks,key,toolSrc.Text,signs[toolSign.SelectedIndex],
                 manual?manualOrder.Order:null,manualOrder.FirstFlip,manualOrder.SecondFlip,manualOrder.Order);
-            if(mode==4)RememberDirections(2,key);
+            if(mode==4)RememberDirections(key);
             ShowAutoPoint(null);
             AfterCreation(msg,key);
             if(mode==4)AddFrame(key);

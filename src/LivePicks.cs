@@ -5,14 +5,14 @@ using System.Windows.Forms;
 namespace HandDatum {
     public sealed partial class WorkspacePanel {
         readonly Timer watch=new Timer{Interval=450};
-        readonly PickBox[] pickBoxes=new PickBox[3];
+        readonly PickBox[] pickBoxes=new PickBox[PageTitles.Length];
         PickReader reader;
         int activePage;
         bool reading,initialPicks=true,showingCommand;
         Button clearTool;
         void AddPicks(Sheet sheet,int page){
             var box=pickBoxes[page]=new PickBox(scale,tips);
-            if(page>0)box.ClearAxis+=axis=>Run(()=>ClearCoordinate(page,axis));
+            if(page==ToolsPage)box.ClearAxis+=axis=>Run(()=>ClearCoordinate(axis));
             sheet.Add(box.Present("当前参照",new PickRow[0],"等待模型选择",false),box);
         }
         void Present(int page,string caption,PickRow[] rows,string note,bool warning,CoordinatePicks capture=null){
@@ -25,7 +25,6 @@ namespace HandDatum {
             watch.Tick+=(o,e)=>RefreshPicks();
             if(sw!=null)watch.Start();
             manualOrder.Changed+=RefreshPicks;
-            orientation.Changed+=RefreshPicks;
         }
         void FollowOpenCoordinate(Pick[] selected){
             var origin=selected.FirstOrDefault(p=>p.Mark==1&&p.Kind=="point");
@@ -42,11 +41,11 @@ namespace HandDatum {
             var ctx=reader;int page=activePage;
             try{
                 reading=true;
-                var selected=ctx.Read(page==2?tool.SelectedIndex:-1);
+                var selected=ctx.Read(page==ToolsPage?tool.SelectedIndex:-1);
                 if(ctx!=reader||page!=activePage||IsDisposed||Disposing)return;
                 if(initialPicks){
                     initialPicks=false;
-                    if(ctx.Native&&page==2)FollowOpenCoordinate(selected);
+                    if(ctx.Native&&page==ToolsPage)FollowOpenCoordinate(selected);
                 }
                 bool locked=ctx.Command.Length>0;
                 if(locked!=showingCommand){
@@ -58,40 +57,38 @@ namespace HandDatum {
                     if(locked)Notify("当前为 SW「"+ctx.Command+"」命令。选轴与翻转仅预设给助手。请先退出原生命令，再选参照并创建。",true);
                     else Notify("已回到助手。请核对下方参照。");
                 }
-                if(page==2&&tool.SelectedIndex==Commands.AutoPoint){
+                if(page==ToolsPage&&tool.SelectedIndex==Commands.AutoPoint){
                     ShowAutoPoint(locked?null:selected);
                     if(!locked){watch.Interval=450;return;}
                 }
                 string title=locked?"SOLIDWORKS · "+ctx.Command+"（只读）":"当前参照  ·  手选 "+selected.Length+" 项";
-                int mode=page==2?tool.SelectedIndex:page==0?6:7;
+                int mode=page==ToolsPage?tool.SelectedIndex:6;
                 if(mode<0)return;
-                string root=page==2?FeatureNames.Root(mode,pointRole,other.Text.Trim()):null;
-                var picker=page==1?orientation:manualOrder;
-                string axes=picker.Order;
+                string root=page==ToolsPage?FeatureNames.Root(mode,pointRole,other.Text.Trim()):null;
+                string axes=manualOrder.Order;
                 CoordinatePicks capture=null;
                 PickRow[] rows;
-                if(!locked&&(mode==4||mode==7)){
-                    var saved=CaptureCoordinates(page,selected);
-                    if(page==1||manualDirections.Checked){
+                if(!locked&&mode==4){
+                    var saved=CaptureCoordinates(selected);
+                    if(manualDirections.Checked){
                         capture=saved;
-                        rows=PickMap.Assigned(saved,page==1,root,picker.FirstFlip,picker.SecondFlip,ctx.Find);
+                        rows=PickMap.Assigned(saved,root,manualOrder.FirstFlip,manualOrder.SecondFlip,ctx.Find);
                         title=saved.Pending<0?"当前参照  ·  方向已选":"当前参照  ·  下一项 "+"XYZ"[saved.Pending]+" 轴";
-                        if(page==1&&takeFace.Checked)title="当前参照  ·  请选择原点所在的面";
                     }else{
-                        rows=PickMap.Rows(4,axes,false,root,toolSrc.Text,picker.FirstFlip,picker.SecondFlip,
+                        rows=PickMap.Rows(4,axes,false,root,toolSrc.Text,manualOrder.FirstFlip,manualOrder.SecondFlip,
                             saved.Origin==null?new Pick[0]:new[]{saved.Origin},ctx.Find);
                         title="当前参照  ·  复用坐标系";
                     }
                 }else rows=ctx.Native?PickMap.Native(selected):
                     PickMap.Rows(locked?8:mode,axes,manualDirections.Checked,root,toolSrc.Text,
-                        picker.FirstFlip,picker.SecondFlip,selected,ctx.Find);
+                        manualOrder.FirstFlip,manualOrder.SecondFlip,selected,ctx.Find);
                 bool error=rows.Any(r=>r.State=="error");
                 string note="";
                 if(rows.Length==0)note="在模型中选择点、面或边。";
                 var pos=rows.FirstOrDefault(r=>r.Item!=null&&r.Item.Kind=="point"&&(r.Label=="原点"||rows.Length==1));
                 if(pos!=null)note=Pick.Position(pos.Item.Vector);
-                if(!locked&&(mode==4||mode==7)&&rows.Length>=4&&rows[1].Label=="X 轴"){
-                    var flipped=string.Join("、",Enumerable.Range(0,3).Where(picker.Flipped).Select(i=>"XYZ"[i].ToString()));
+                if(!locked&&mode==4&&rows.Length>=4&&rows[1].Label=="X 轴"){
+                    var flipped=string.Join("、",Enumerable.Range(0,3).Where(manualOrder.Flipped).Select(i=>"XYZ"[i].ToString()));
                     if(flipped.Length>0)title+="  ·  反向 "+flipped;
                 }
                 if(!locked&&mode==0&&rows.Length==1&&rows[0].State=="manual")note="圆心  "+Pick.Position(rows[0].Item.Vector);
@@ -111,7 +108,7 @@ namespace HandDatum {
                 watch.Interval=capture!=null?(selectionEvents==null?120:260):450;
             }catch(Exception ex){
                 if(IsDisposed||Disposing||ctx!=reader)return;
-                if(page==2)ShowAutoPoint(null);
+                if(page==ToolsPage)ShowAutoPoint(null);
                 string explain=ex is InvalidOperationException?ex.Message:"SOLIDWORKS 正忙，稍后自动更新。";
                 Present(page,"暂时无法读取选择",new PickRow[0],explain,true);
                 watch.Interval=950;

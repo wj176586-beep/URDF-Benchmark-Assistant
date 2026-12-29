@@ -50,11 +50,11 @@ namespace HandDatum {
             string title=showingCommand?"原生命令中 · 暂停创建":ready?"创建"+action:"创建基准点";
             if(doTool.Text!=title)doTool.Text=title;
             if(toolHint.Text!=help)toolHint.Text=help;
-            if(showingCommand||activePage!=2)return;
+            if(showingCommand||activePage!=ToolsPage)return;
             var rows=n==0?new[]{new PickRow("参照","请选择一条边或一个面","empty")}:
                 selected.Select((item,i)=>new PickRow(n>1?"选择 "+(i+1):label,item.Name,
                     ready?"manual":"error",item.Detail,item)).ToArray();
-            Present(2,ready?"当前参照  ·  "+action:"当前参照  ·  手选 "+n+" 项",rows,n>0&&!ready?help:note,n>0&&!ready);
+            Present(ToolsPage,ready?"当前参照  ·  "+action:"当前参照  ·  手选 "+n+" 项",rows,n>0&&!ready?help:note,n>0&&!ready);
         }
         void ConfirmAutoPoint(object[] picks){
             var preview=previewPoint;

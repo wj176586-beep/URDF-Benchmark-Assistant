@@ -36,21 +36,17 @@ class AxisPanelTest {
                 p.Width=390;p.Height=890;p.CreateControl();
                 Get<ComboBox>(p,"tool").SelectedIndex=4;
                 Exercise(Get<Control>(p,"manualOrder"));
-                p.GetType().GetMethod("ShowPage",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(p,new object[]{1});
-                Exercise(Get<Control>(p,"orientation"));
             }
             var first=new Pick{Kind="flat",Name="plane A",Vector=new double[]{1,0,0}};
             var second=new Pick{Kind="line",Name="line B",Vector=new double[]{0,0,1}};
             var origin=new Pick{Kind="point",Name="index_mcp_roll.d"};
-            foreach(int mode in new[]{4,7}){
-                var rows=PickMap.Rows(mode,"XZ",true,"index_mcp_roll","",false,true,new[]{origin,first,second},n=>null);
-                Check(rows[1].Text.Contains("plane A")&&rows[3].Text.Contains("line B")&&rows[3].Text.Contains("反向"),"X and Z explicit");
-                Check(rows[2].State=="derived"&&rows[2].Text.Contains("-1"),"Y derived negative");
-            }
+            var rows=PickMap.Rows(4,"XZ",true,"index_mcp_roll","",false,true,new[]{origin,first,second},n=>null);
+            Check(rows[1].Text.Contains("plane A")&&rows[3].Text.Contains("line B")&&rows[3].Text.Contains("反向"),"X and Z explicit");
+            Check(rows[2].State=="derived"&&rows[2].Text.Contains("-1"),"Y derived negative");
             var frame=new Pick{Kind="frame",Name="template",Vector=new double[]{1,0,0,0,1,0,0,0,1}};
             var auto=PickMap.Rows(4,"XZ",false,"index_mcp_roll","template",false,true,new[]{origin},n=>frame);
             Check(auto[2].State=="derived"&&auto[2].Text.Contains("-1")&&auto[3].Text.Contains("-1"),"template signs");
-            Console.WriteLine("PASS both axis panels, XY/XZ/YZ, order swap, X/Z reversals and derived previews");
+            Console.WriteLine("PASS independent axes, XY/XZ/YZ, order swap, X/Z reversals and derived previews");
             return 0;
         }catch(Exception ex){Console.Error.WriteLine(ex);return 1;}
     }

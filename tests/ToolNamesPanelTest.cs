@@ -11,12 +11,27 @@ class ToolNamesPanelTest {
     static void Check(bool ok,string message){
         if(!ok)throw new Exception(message);
     }
+    static void CheckNavigation(WorkspacePanel p){
+        var tabs=Get<Button[]>(p,"tabs");
+        var pages=Get<Control[]>(p,"pages");
+        var picks=Get<Control[]>(p,"pickBoxes");
+        Check(tabs.Length==2&&pages.Length==2&&picks.Length==2,"two tabs, pages and selection displays");
+        Check(tabs[0].Text=="创建关节"&&tabs[1].Text=="独立工具","tab labels and order");
+        Check(tabs[0].Left==0&&tabs[0].Right==tabs[1].Left&&tabs[1].Right==tabs[1].Parent.ClientSize.Width,
+            "tabs fill navigation width");
+        Check(pages[1].Visible&&!pages[0].Visible&&picks[1].Visible,"start in independent tools");
+        tabs[0].PerformClick();
+        Check(pages[0].Visible&&!pages[1].Visible&&picks[0].Visible&&!picks[1].Visible,"open joint page");
+        tabs[1].PerformClick();
+        Check(pages[1].Visible&&!pages[0].Visible&&picks[1].Visible&&!picks[0].Visible,"return to independent tools");
+        Console.WriteLine("PASS two-tab navigation, default page and selection displays");
+    }
     [STAThread] static int Main(){
         Application.EnableVisualStyles();
         using(var p=new WorkspacePanel(null)){
             p.Width=388;p.Height=890;
-            typeof(WorkspacePanel).GetMethod("ShowPage",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(p,new object[]{2});
             p.CreateControl();
+            CheckNavigation(p);
             var tool=Get<ComboBox>(p,"tool");
             var box=Get<ComboBox>(p,"other");
             var kinds=Get<Panel>(p,"pointKinds");

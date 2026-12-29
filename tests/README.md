@@ -16,7 +16,7 @@ FeatureNamesTest.cs 离线检查每个工具与点类型组合的 22 个完整�
 
 SelectionMapTest.cs 在内存中验证原点自动匹配、手选优先、方向顺序、同数量换面、原生坐标系选择标记、无效选择与自动端点，引用 HandDatum.dll。
 
-AxisDirectionTest.cs 验证六种手选顺序、翻转组合、右手系及模板方向。AxisPanelTest.cs 在内存中检查两个页面的轴对及复选框、助手方向预览和模板翻转。这两项测试无需 SOLIDWORKS。
+AxisDirectionTest.cs 验证六种手选顺序、翻转组合、右手系及模板方向。AxisPanelTest.cs 在内存中检查独立工具的轴对及复选框、助手方向预览和模板翻转。这两项测试无需 SOLIDWORKS。
 
 涉及装配体的测试仅使用独立 SOLIDWORKS 进程、一次性工作目录和装配体副本。测试会创建特征并保存副本。不要使用正在编辑生产文件的进程。把专用进程号写到该目录的 test.pid，装配副本名称为 O6I_Verify.SLDASM。代码同时核验 PID 和绝对路径。
 

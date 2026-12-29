@@ -47,11 +47,10 @@ namespace HandDatum {
             }
             return row;
         }
-        public static PickRow[] Assigned(CoordinatePicks saved,bool palm,string root,bool first,bool second,Func<string,Pick> find){
+        public static PickRow[] Assigned(CoordinatePicks saved,string root,bool first,bool second,Func<string,Pick> find){
             var origin=saved.Origin;
             PickRow o;
             if(origin!=null)o=Slot("原点",origin,"*","");
-            else if(palm)o=new PickRow("原点","仅拾取方向时可留空","empty");
             else{
                 var p=string.IsNullOrEmpty(root)?null:find(root+".d");
                 o=Slot("原点",p,"point","请单击基准点",true);
@@ -158,12 +157,7 @@ namespace HandDatum {
                 }
                 return Directions(point,axes,flip1,flip2,picks,from);
             }
-            if(mode==7){
-                bool withOrigin=picks.Length>=3||(a!=null&&(a.Kind=="point"||a.Kind=="circle"||a.Kind=="face"));
-                var origin=Slot("原点",withOrigin?a:null,"point|flat|circle|face","仅拾取方向时可留空");
-                return Directions(origin,axes,flip1,flip2,picks,withOrigin?1:0);
-            }
-            // Other two pages use the same read-only snapshot.
+            // Joint creation shows two edges and optional side faces.
             if(mode==6){
                 var edges=picks.Where(p=>p.Kind=="circle"||p.Kind=="line"||p.Kind=="edge").ToArray();
                 var faces=picks.Except(edges).ToArray();

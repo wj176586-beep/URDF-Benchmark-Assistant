@@ -9,7 +9,7 @@ using SolidWorks.Interop.sldworks;
 using SolidWorks.Interop.swpublished;
 [assembly: ComVisible(false)]
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.7.0.0")]
+[assembly: AssemblyFileVersion("1.8.0.0")]
 [assembly: AssemblyTitle("URDF 基准助手")]
 [assembly: Guid("B34A7F0A-7374-43C1-B490-BEC01E1E1DD9")]
 namespace HandDatum {
@@ -76,8 +76,8 @@ namespace HandDatum {
             }catch(Exception ex){Note(ex.ToString());DisconnectFromSW();return false;}
         }
         void Open(int index){try{ui.ShowPage(index);pane.ShowView();}catch(Exception ex){Note(ex.ToString());}}
-        public void OpenJoints(){Open(0);}
-        public void OpenTools(){Open(2);}
+        public void OpenJoints(){Open(WorkspacePanel.JointPage);}
+        public void OpenTools(){Open(WorkspacePanel.ToolsPage);}
         public bool DisconnectFromSW(){
             try{if(pane!=null)pane.DeleteView();}catch(Exception ex){Note(ex.Message);}
             try{if(manager!=null&&group!=null)manager.RemoveCommandGroup2(GroupID,true);}catch(Exception ex){Note(ex.Message);}
