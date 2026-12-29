@@ -6,9 +6,41 @@ using SolidWorks.Interop.sldworks;
 namespace HandDatum {
     public sealed partial class WorkspacePanel {
         readonly CoordinatePicks toolPicks=new CoordinatePicks(),palmPicks=new CoordinatePicks();
+        DirectionPreset lastDirections;
         CheckBox takeFace;
         DAssemblyDocEvents_Event selectionEvents;
         bool selectionQueued;
+
+        // Called only after the writer has checked the new coordinate system.
+        // The two-point axis tool uses the same combo box for a different purpose.
+        void RememberDirections(int page,string name){
+            bool palm=page==1;
+            var picks=palm?palmPicks:toolPicks;
+            var picker=palm?orientation:manualOrder;
+            string template=palm||manualDirections.Checked?null:toolSrc.Text;
+            lastDirections=new DirectionPreset(name,picker.Order,picker.FirstFlip,picker.SecondFlip,picks,template);
+            picks.Restore(lastDirections);
+            if(palm){
+                takeFace.Checked=false;
+                if(tool.SelectedIndex==4&&manualDirections.Checked&&toolPicks.Origin==null&&
+                    toolPicks.Ordered().All(p=>p==null))RestoreToolDirections();
+            }
+        }
+        void RestoreToolDirections(){
+            if(lastDirections==null)return;
+            toolPicks.Restore(lastDirections);
+            manualOrder.Restore(lastDirections);
+            // Use the original template, not the new (already flipped) frame.
+            if(lastDirections.Template!=null)
+                toolSrc.SelectedIndex=toolSrc.Items.IndexOf(lastDirections.Template);
+            manualDirections.Checked=lastDirections.Template==null;
+        }
+        void ForgetDirections(){
+            lastDirections=null;
+            toolPicks.Reset();palmPicks.Reset();takeFace.Checked=false;
+            manualOrder.Restore(null);orientation.Restore(null);
+            manualDirections.Checked=true;
+        }
 
         void DetachSelections(){
             var old=selectionEvents;selectionEvents=null;

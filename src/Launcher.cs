@@ -7,7 +7,7 @@ using System.Windows.Forms;
 using System.Reflection;
 [assembly: AssemblyTitle("URDF 基准助手 · 免安装")]
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.6.0.0")]
+[assembly: AssemblyFileVersion("1.7.0.0")]
 namespace HandDatum {
     internal static class Launcher {
         [DllImport("user32.dll")]static extern bool SetProcessDPIAware();
@@ -42,7 +42,7 @@ namespace HandDatum {
                     try{own=lockObj.WaitOne(0);}catch(System.Threading.AbandonedMutexException){own=true;}
                     if(!own)throw new InvalidOperationException("此窗口已连接免安装助手。请从任务栏打开。");
                     var app=Session.Connect(pid);
-                    using(var form=new Form{Text="URDF 基准助手 1.6   ·   SW "+pid,AutoScaleMode=AutoScaleMode.None,StartPosition=FormStartPosition.Manual})
+                    using(var form=new Form{Text="URDF 基准助手 1.7   ·   SW "+pid,AutoScaleMode=AutoScaleMode.None,StartPosition=FormStartPosition.Manual})
                     using(var panel=new WorkspacePanel(app))
                     using(var timer=new Timer{Interval=500}){
                         float s;using(var g=form.CreateGraphics())s=g.DpiX/96f;

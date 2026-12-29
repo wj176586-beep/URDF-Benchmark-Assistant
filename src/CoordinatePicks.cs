@@ -2,10 +2,25 @@ using System;
 using System.Linq;
 
 namespace HandDatum {
+    // Last successful definition in this document. Store unflipped geometry
+    // snapshots OR the original template. Never copy the origin or live COM objects.
+    internal sealed class DirectionPreset {
+        public readonly string Name,Order,Template;
+        public readonly bool FirstFlip,SecondFlip;
+        readonly Pick[] axes=new Pick[3];
+        public DirectionPreset(string name,string order,bool first,bool second,CoordinatePicks picks,string template){
+            Name=name;Order=order;FirstFlip=first;SecondFlip=second;Template=template;
+            if(template==null)
+                for(int i=0;i<3;i++)axes[i]=picks.Axis(i);
+        }
+        public Pick Axis(int i){return axes[i];}
+    }
+
     // SW may replace the entire selection on each click. Keep the assignments
     // independently of that list. No COM object is retained between clicks.
     public sealed class CoordinatePicks {
         readonly Pick[] directions=new Pick[3];
+        DirectionPreset inherited;
         Pick[] last=new Pick[0];
         string order="XY";
         int target=-1;
@@ -34,7 +49,17 @@ namespace HandDatum {
             directions[axis]=null;target=axis;
         }
         public void ClearDirections(){Array.Clear(directions,0,3);target=-1;}
-        public void Reset(){ClearDirections();Origin=null;last=new Pick[0];}
+        public void Reset(){ClearDirections();Origin=null;last=new Pick[0];inherited=null;}
+        internal void Restore(DirectionPreset preset){
+            Reset();
+            Order=preset.Order;
+            inherited=preset;
+            for(int i=0;i<3;i++)directions[i]=preset.Axis(i);
+        }
+        internal string ReusedFrom(int axis){
+            return inherited!=null&&directions[axis]!=null&&directions[axis]==inherited.Axis(axis)
+                ?inherited.Name:null;
+        }
         internal static bool Same(Pick a,Pick b){
             return a!=null&&b!=null&&a.Kind==b.Kind&&
                 (a.Kind=="point"?a.Name==b.Name:(a.Key??a.Name)==(b.Key??b.Name));

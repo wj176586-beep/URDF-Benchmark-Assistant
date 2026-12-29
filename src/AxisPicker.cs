@@ -79,9 +79,16 @@ namespace HandDatum {
             if(!editable||order.IndexOf(Axes[axis])<0)return;
             flips[axis]=!flips[axis];NotifyChanged();
         }
-        public void ResetFlips(){
-            if(!FirstFlip&&!SecondFlip)return;
-            Array.Clear(flips,0,flips.Length);NotifyChanged();
+        // Restore in one step. Changing the order and toggling the boxes one
+        // by one would cause selection reads while the tool is still switching.
+        public void Restore(DirectionPreset preset){
+            order=preset==null?"XY":preset.Order;
+            Array.Clear(flips,0,flips.Length);
+            if(preset!=null){
+                flips[Axes.IndexOf(order[0])]=preset.FirstFlip;
+                flips[Axes.IndexOf(order[1])]=preset.SecondFlip;
+            }
+            Restyle();
         }
         void RequestFlip(int axis){
             if(!editable)return;

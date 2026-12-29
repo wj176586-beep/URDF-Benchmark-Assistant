@@ -64,6 +64,13 @@ namespace HandDatum {
                 rows[1+axis]=row;
             }
             CheckDirections(rows,saved.Order,first,second);
+            for(int axis=0;axis<3;axis++){
+                string source=saved.ReusedFrom(axis);
+                if(source==null)continue;
+                var row=rows[axis+1];
+                row.State="reused";
+                row.Detail+="\n沿用 "+source+" 的方向参照";
+            }
             return rows;
         }
         static void CheckDirections(PickRow[] rows,string axes,bool firstFlip,bool secondFlip){

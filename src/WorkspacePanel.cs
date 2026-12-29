@@ -229,7 +229,8 @@ namespace HandDatum {
         }
         void ToolMode(){
             int mode=tool.SelectedIndex;
-            if(mode!=4)toolPicks.Reset();
+            if(mode==4)RestoreToolDirections();
+            else toolPicks.Reset();
             clearTool.Text=mode==4?"清除两个方向，保留原点":"清空当前选择";
             int stage=mode==4?1:mode==5?2:0;
             for(int i=0;i<3;i++)Theme.ActionStyle(steps[i],stage==i);
@@ -262,6 +263,8 @@ namespace HandDatum {
                 toolDirection.Text=byHand?"选两根轴，自动计算第三轴":"复用坐标系，可调整轴向";
                 toolHint.Text=byHand?"单击基准点设原点，再逐个点面或直边。换点只替换原点，改方向先点该轴的「清除」。":
                     "单击基准点可更换原点。下方选择方向参照。";
+                if(byHand&&lastDirections!=null&&lastDirections.Template==null)
+                    toolHint.Text="换点只改原点。标有「沿用」的方向来自上个坐标系，点该轴的「清除」可重选。";
                 if(showingCommand)toolHint.Text="下方可预设助手方向。请先退出 SW 原生命令，再在模型上选择两个方向。";
             }
             if(mode==5){
@@ -301,7 +304,7 @@ namespace HandDatum {
             }
         }
         void StartNextLink(){
-            manualOrder.ResetFlips();
+            if(lastDirections==null)manualOrder.Restore(null);
             ((RadioButton)pointKinds.Controls[0]).Checked=true;
             tool.SelectedIndex=Commands.AutoPoint;other.SelectedIndex=-1;other.Text="";
             other.Focus();other.DroppedDown=true;
@@ -311,7 +314,7 @@ namespace HandDatum {
         bool Sample {get{return model.Text.Trim()=="O6I · 右手样本";}}
         string Signed {get{return signs[sign.SelectedIndex];}}
         void Reload(){
-            DetachSelections();toolPicks.Reset();palmPicks.Reset();takeFace.Checked=false;
+            DetachSelections();ForgetDirections();
             autoSave.Checked=false;ClearOptions();custom=null;c=null;reader=null;frames.Clear();
             ShowAutoPoint(null);
             foreach(var box in pickBoxes)box.Present("当前参照",new PickRow[0],"等待连接",false);
@@ -514,7 +517,7 @@ namespace HandDatum {
             Ready();string key=baseName.Text.Trim();
             var selected=CoordinateInputs(1,null);
             Commands.Base(c,key,selected,orientation.Order,orientation.FirstFlip,orientation.SecondFlip,true);
-            palmPicks.Reset();
+            RememberDirections(1,key+".zb");
             AfterCreation("已创建 "+key+".zb，可在关节页复用。",
                 selected[0] is IFeature?new[]{key+".zb"}:new[]{key+".d",key+".zb"});
             AddFrame(key+".zb");src.SelectedItem=key+".zb";ClearOptions();Explain();
@@ -531,9 +534,10 @@ namespace HandDatum {
                 G.Check(toolSrc.SelectedIndex>=0,"请选择已有方向，或指定两点的顺序。");
             var msg=Commands.Independent(c,mode,picks,key,toolSrc.Text,signs[toolSign.SelectedIndex],
                 manual?manualOrder.Order:null,manualOrder.FirstFlip,manualOrder.SecondFlip,manualOrder.Order);
+            if(mode==4)RememberDirections(2,key);
             ShowAutoPoint(null);
             AfterCreation(msg,key);
-            if(mode==4){toolPicks.Reset();AddFrame(key);}
+            if(mode==4)AddFrame(key);
             ClearOptions();ContinueJoint(mode,role,root);CheckState();
         }
     }

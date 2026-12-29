@@ -9,7 +9,7 @@ using SolidWorks.Interop.sldworks;
 using SolidWorks.Interop.swpublished;
 [assembly: ComVisible(false)]
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.6.0.0")]
+[assembly: AssemblyFileVersion("1.7.0.0")]
 [assembly: AssemblyTitle("URDF 基准助手")]
 [assembly: Guid("B34A7F0A-7374-43C1-B490-BEC01E1E1DD9")]
 namespace HandDatum {

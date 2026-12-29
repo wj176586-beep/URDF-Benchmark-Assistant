@@ -143,8 +143,9 @@ namespace HandDatum {
                 switch(s){
                 case "manual":
                     tag="已选";ink=Theme.Sea;chip=Theme.Pale;border=Color.FromArgb(115,182,170);break;
+                case "reused":
                 case "auto":
-                    tag="自动";ink=Color.FromArgb(34,91,152);chip=Color.FromArgb(230,242,255);
+                    tag=s=="reused"?"沿用":"自动";ink=Color.FromArgb(34,91,152);chip=Color.FromArgb(230,242,255);
                     border=Color.FromArgb(145,182,220);break;
                 case "derived":
                     tag="推算";ink=Color.FromArgb(88,75,139);chip=Color.FromArgb(241,238,253);
