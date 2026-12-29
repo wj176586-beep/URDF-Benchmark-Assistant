@@ -424,3 +424,19 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Local builds, signing keys and verification artifacts
+/bin/
+/验证记录/
+*.snk
+*.pfx
+*.zip
+test.pid
+check.only
+
+# SOLIDWORKS assemblies, parts, drawings and exchange models
+*.[Ss][Ll][Dd][Aa][Ss][Mm]
+*.[Ss][Ll][Dd][Pp][Rr][Tt]
+*.[Ss][Ll][Dd][Dd][Rr][Ww]
+*.[Ss][Tt][Pp]
+*.[Ss][Tt][Ee][Pp]

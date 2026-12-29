@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <assemblyIdentity version="1.0.0.0" name="HandDatum" type="win32" processorArchitecture="amd64" publicKeyToken="9ab3d0d140343ea3"/>
+  <clrClass name="HandDatum.Addin" clsid="{976AD53E-D3DF-4B38-A1F9-2403C5C2D29D}" progid="HandDatum.SolidWorksAddin" threadingModel="Both" runtimeVersion="v4.0.30319"/>
+  <file name="HandDatum.dll"/>
+</assembly>
